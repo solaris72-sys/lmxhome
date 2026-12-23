@@ -353,3 +353,36 @@ ul.wins li::marker { content: '✓  '; color: var(--good); }
 .cal-setup summary { cursor: pointer; }
 .cal-weekly { margin-top: 10px; }
 .cal-weekly button.link { padding: 0; }
+
+/* Hours: punch clock card */
+.hours-now { margin: 0 0 8px; color: var(--muted); }
+.hours-now.on { color: var(--ink); }
+.hours-now.on::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--good); margin-right: 7px; vertical-align: 1px; }
+.punch-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.punch-buttons button.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.punch-buttons button.off { color: var(--error); }
+.hours-msg { margin: 4px 0 6px; }
+.hours-rows { margin: 10px 0 6px; border-top: 1px solid var(--line); }
+.hours-row { display: grid; grid-template-columns: 1fr auto; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.hours-label { font-size: 15px; }
+.hours-total { font-weight: 500; }
+.hours-split { grid-column: 1 / -1; font-size: 13px; }
+.hours-recent, .hours-setup { margin-top: 8px; font-size: 14px; }
+.hours-recent summary, .hours-setup summary { cursor: pointer; color: var(--accent); }
+.blocks { list-style: none; padding: 0; margin: 6px 0; }
+.blocks li { display: grid; grid-template-columns: 6em 1fr auto auto; gap: 2px 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px dotted var(--line); }
+.blocks li.check { background: #fbeee9; }
+.blocks li.editing { display: block; }
+.block-day { grid-column: 1; grid-row: 1; color: var(--muted); font-size: 13px; }
+.block-cat { grid-column: 2; grid-row: 1; }
+.block-time { grid-column: 2 / 4; grid-row: 2; font-size: 13px; }
+.block-dur { grid-column: 3; grid-row: 1; white-space: nowrap; }
+.blocks li > button.link { grid-column: 4; grid-row: 1 / span 2; font-size: 13px; }
+.block-edit { display: grid; gap: 6px; padding: 6px 0; }
+.block-edit label { display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
+.block-edit input, .block-edit select { padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; color: var(--ink); }
+.block-buttons { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.block-buttons .danger { color: var(--error); margin-right: auto; padding-left: 0; }
+.siri-link { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
+.siri-link input { font-size: 12px; }
+.hours-setup ol { padding-left: 1.3em; }
