@@ -202,6 +202,11 @@ button.link.write { padding-left: 0; font-size: 14px; }
 .task:hover button.remind, .task button.remind:focus { opacity: 1; }
 @media (hover: none) { .task button.remind { opacity: 1; } }
 .task .sub { margin: 2px 0 0; padding-left: 16px; font-size: 14px; color: var(--muted); }
+.sub-fold { margin-top: 3px; font-size: 13.5px; }
+.sub-fold > summary { cursor: pointer; color: var(--accent); width: max-content; list-style: none; }
+.sub-fold > summary::-webkit-details-marker { display: none; }
+.sub-fold > summary::before { content: '\25B8'; display: inline-block; width: 1em; transition: transform .15s; }
+.sub-fold[open] > summary::before { transform: rotate(90deg); }
 .done-note { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
 .add-row { display: flex; gap: 6px; margin-top: 8px; }
 .add-row input { font-size: 15px; }
