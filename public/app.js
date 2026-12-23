@@ -108,7 +108,7 @@
     if (menu.open && (!menu.contains(e.target) || e.target.closest('a'))) menu.open = false;
   });
 
-  $('refresh').addEventListener('click', function () { load(); loadApps(); loadCalendar(); });
+  $('refresh').addEventListener('click', function () { load(); loadApps(); loadCalendar(); loadHours(); });
 
   function start() {
     $('login').hidden = true;
@@ -118,6 +118,7 @@
     load();
     loadApps();
     loadCalendar();
+    loadHours();
   }
 
   function load() {
@@ -937,6 +938,186 @@
     });
   }
 
+  // ── Hours: a punch clock fed by a Siri Shortcut (or the buttons here) ──
+
+  var hoursMsg = '';
+  var editingBlock = null; // id of the block whose edit form is open
+  var deleteArmed = null; // first tap on Delete arms it, second deletes
+  var allBlocks = false;
+
+  function loadHours() {
+    return api('hours').then(function (h) { state.hours = h; renderHours(); })
+      .catch(function (err) { if (err.message !== 'Unauthorized') { state.hours = { error: err.message }; renderHours(); } });
+  }
+
+  function hoursAction(method, body) {
+    return api('hours', { method: method, body: body }).then(function (h) {
+      hoursMsg = h.reply || '';
+      editingBlock = null;
+      deleteArmed = null;
+      state.hours = h;
+      renderHours();
+    }).catch(function (err) { hoursMsg = err.message; renderHours(); });
+  }
+
+  function catName(id) {
+    var c = state.hours.cats.filter(function (x) { return x.id === id; })[0];
+    return c ? c.name : id;
+  }
+
+  function hrs(ms) { return (Math.round(ms / 36e4) / 10) + ' h'; }
+
+  function dur(ms) {
+    var mins = Math.max(0, Math.round(ms / 60000));
+    var h = Math.floor(mins / 60);
+    var m = mins % 60;
+    if (!h) return m + ' min';
+    return m ? h + ' h ' + m + ' min' : h + ' h';
+  }
+
+  function clockTime(iso) { return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+
+  // Time worked from..to, by category, counting a running block up to now
+  function workedIn(from, to) {
+    var by = {};
+    var total = 0;
+    state.hours.blocks.forEach(function (b) {
+      var s = Math.max(Date.parse(b.start), from.getTime());
+      var e = Math.min(b.end ? Date.parse(b.end) : Date.now(), to.getTime());
+      if (e <= s) return;
+      by[b.cat] = (by[b.cat] || 0) + (e - s);
+      total += e - s;
+    });
+    return { total: total, by: by };
+  }
+
+  function hoursRow(label, from, to) {
+    var w = workedIn(from, to);
+    var parts = Object.keys(w.by).sort(function (a, b) { return w.by[b] - w.by[a]; })
+      .map(function (id) { return catName(id) + ' ' + hrs(w.by[id]); });
+    return el('div', { className: 'hours-row' }, [
+      el('span', { className: 'hours-label', text: label }),
+      el('strong', { className: 'hours-total', text: hrs(w.total) }),
+      el('div', { className: 'hours-split hint', text: parts.join(' · ') || 'Nothing logged' })
+    ]);
+  }
+
+  // datetime-local values are the device's own clock time
+  function localInput(iso) {
+    var d = new Date(iso);
+    return isoOf(d) + 'T' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function blockEditor(b, isLast) {
+    var cat = el('select', {}, state.hours.cats.map(function (c) {
+      return el('option', { value: c.id, text: c.name, selected: c.id === b.cat });
+    }));
+    var start = el('input', { type: 'datetime-local', value: localInput(b.start) });
+    var end = el('input', { type: 'datetime-local', value: b.end ? localInput(b.end) : '' });
+    var del = el('button', { type: 'button', className: 'link danger', text: deleteArmed === b.id ? 'Tap again to delete' : 'Delete', onclick: function () {
+      if (deleteArmed === b.id) hoursAction('DELETE', { id: b.id });
+      else { deleteArmed = b.id; renderHours(); }
+    } });
+    return el('form', { className: 'block-edit', onsubmit: function (e) {
+      e.preventDefault();
+      if (!end.value && !isLast) { hoursMsg = 'Give it an end time (only the latest block can keep running).'; renderHours(); return; }
+      hoursAction('PATCH', { id: b.id, cat: cat.value, start: new Date(start.value).toISOString(), end: end.value ? new Date(end.value).toISOString() : null });
+    } }, [
+      el('label', {}, ['Category', cat]),
+      el('label', {}, ['Start', start]),
+      el('label', {}, ['End ', el('span', { className: 'hint', text: isLast ? '(blank = still going)' : '' }), end]),
+      el('div', { className: 'block-buttons' }, [
+        del,
+        el('button', { type: 'button', className: 'link', text: 'Cancel', onclick: function () { editingBlock = null; deleteArmed = null; renderHours(); } }),
+        el('button', { type: 'submit', className: 'small', text: 'Save' })
+      ])
+    ]);
+  }
+
+  function siriSetup() {
+    var link = location.origin + '/api/punch?key=' + state.hours.key;
+    var copyNote = el('span', { className: 'hint' });
+    var steps = 'In the **Shortcuts** app on your iPhone, tap **+** to make a new shortcut:\n' +
+      '1. Add **Ask for Input**, type Text, prompt: What are you working on?\n' +
+      '2. Add **Get Contents of URL** and paste the link below. Tap the arrow: Method **POST**, Request Body **JSON**, add a Text field named `text` set to **Provided Input**\n' +
+      '3. Add **Speak Text** and pick **Contents of URL**\n' +
+      '4. Name the shortcut **Clock in** (tap the name at the top)\n' +
+      'Now say "Hey Siri, clock in", then "shop", "computer", "errands" or "off". A word it hasn’t heard becomes a new category.\n' +
+      'You can also say "shop at 7:45", "computer 20 minutes ago" or "status".\n' +
+      'For a one-step clock-out, make a second shortcut named **Clock out**: just Get Contents of URL with `text` set to off, then Speak Text.';
+    return el('details', { className: 'hours-setup' }, [
+      el('summary', { text: 'Set up Siri' }),
+      el('div', { html: block(steps) }),
+      el('div', { className: 'siri-link' }, [
+        el('input', { type: 'text', readonly: true, value: link, onclick: function (e) { e.target.select(); } }),
+        el('button', { className: 'small', text: 'Copy', onclick: function () {
+          (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { copyNote.textContent = 'Copied.'; }, function () { copyNote.textContent = 'Select the link and copy it.'; });
+        } }),
+        copyNote
+      ]),
+      el('p', { className: 'hint' }, ['Keep the link private: anyone with it can punch your clock. ',
+        el('button', { className: 'link', text: 'Make a new link', onclick: function () { hoursAction('POST', { action: 'newKey' }); } }),
+        ' (then paste it into the shortcut again).'])
+    ]);
+  }
+
+  function renderHours() {
+    var box = $('hours');
+    if (!box) return;
+    box.textContent = '';
+    var h = state.hours;
+    if (!h) { box.appendChild(el('p', { className: 'hint', text: 'Loading…' })); return; }
+    if (h.error) { box.appendChild(el('p', { className: 'error', text: 'Couldn’t load hours: ' + h.error })); return; }
+
+    var open = h.blocks.filter(function (b) { return !b.end; })[0];
+    box.appendChild(el('p', { className: 'hours-now' + (open ? ' on' : '') }, open
+      ? ['On ', el('strong', { text: catName(open.cat) }), ' since ' + clockTime(open.start) + ' · ' + dur(Date.now() - Date.parse(open.start))]
+      : ['Clocked out']));
+
+    box.appendChild(el('div', { className: 'punch-buttons' }, h.cats.map(function (c) {
+      return el('button', { className: 'small' + (open && open.cat === c.id ? ' active' : ''), text: c.name, onclick: function () { hoursAction('POST', { text: c.id }); } });
+    }).concat(open ? [el('button', { className: 'small off', text: 'Clock out', onclick: function () { hoursAction('POST', { text: 'off' }); } })] : [])));
+    if (hoursMsg) box.appendChild(el('p', { className: 'hint hours-msg', text: hoursMsg }));
+
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var week = new Date(today); week.setDate(today.getDate() - ((today.getDay() + 6) % 7)); // weeks start Monday
+    var month = new Date(now.getFullYear(), now.getMonth(), 1);
+    var lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    var far = new Date(now.getTime() + 864e5);
+    box.appendChild(el('div', { className: 'hours-rows' }, [
+      hoursRow('Today', today, far),
+      hoursRow('This week', week, far),
+      hoursRow(MONTH_NAMES[now.getMonth()], month, far),
+      hoursRow(MONTH_NAMES[lastMonth.getMonth()], lastMonth, month)
+    ]));
+
+    // Recent blocks, newest first; flagged ones (probably a forgotten clock-out) stand out
+    var recent = h.blocks.slice().reverse();
+    var flagged = recent.filter(function (b) { return b.check; }).length;
+    if (recent.length) {
+      var shown = allBlocks ? recent : recent.slice(0, 6);
+      var list = el('ul', { className: 'blocks' }, shown.map(function (b) {
+        var isLast = b === recent[0];
+        if (editingBlock === b.id) return el('li', { className: 'editing' }, [blockEditor(b, isLast)]);
+        var ms = (b.end ? Date.parse(b.end) : Date.now()) - Date.parse(b.start);
+        return el('li', { className: b.check ? 'check' : '' }, [
+          el('span', { className: 'block-day', text: new Date(b.start).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) }),
+          el('span', { className: 'block-cat', text: catName(b.cat) }),
+          el('span', { className: 'block-time hint', text: clockTime(b.start) + ' – ' + (b.end ? clockTime(b.end) : 'now') }),
+          el('span', { className: 'block-dur', text: dur(ms) }),
+          el('button', { className: 'link', text: b.check ? 'Check' : 'Edit', onclick: function () { editingBlock = b.id; deleteArmed = null; hoursMsg = ''; renderHours(); } })
+        ]);
+      }));
+      box.appendChild(el('details', { className: 'hours-recent', open: flagged > 0 || editingBlock ? true : null }, [
+        el('summary', { text: 'Recent punches' + (flagged ? ' · ' + flagged + ' to check' : '') }),
+        list,
+        recent.length > 6 ? el('button', { className: 'link', text: allBlocks ? 'Show fewer' : 'Show all ' + recent.length, onclick: function () { allBlocks = !allBlocks; renderHours(); } }) : null
+      ]));
+    }
+    box.appendChild(siriSetup());
+  }
+
   // ── Recent work ──
 
   // What Taylor got done, told to Claude in the box at the top (kept in Accomplishments in Obsidian)
@@ -1003,6 +1184,11 @@
   // (skipped while a note or answer box is open, so nothing typed gets lost)
   setInterval(function () { if (!$('app').hidden && !document.hidden && !Object.keys(writing).some(function (k) { return writing[k]; })) load(); }, 120000);
   setInterval(function () { if (!$('app').hidden && !document.hidden) { loadApps(); loadCalendar(); } }, 600000);
+  // Hours: fetched every 2 minutes (Siri punches show up), the running clock ticks every minute; not while editing a block
+  setInterval(function () { if (!$('app').hidden && !document.hidden && !editingBlock) loadHours(); }, 120000);
+  setInterval(function () { if (!$('app').hidden && !document.hidden && !editingBlock && state.hours && state.hours.blocks) renderHours(); }, 60000);
+  // Back to the app from Siri: show the new punch right away
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('app').hidden && !editingBlock) loadHours(); });
 
   fetch('/api/auth-check').then(function (res) {
     if (res.ok) start(); else showLogin();
