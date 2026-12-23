@@ -281,7 +281,7 @@
     if (!rm) return;
     var open = g ? g.tasks.filter(function (t) { return !t.done; }) : [];
     if (open.length) {
-      box.appendChild(el('ol', { className: 'tasks priorities' }, open.slice(0, MAX_PRIORITIES).map(function (t) { return taskRow(rm, t); })));
+      box.appendChild(el('ol', { className: 'tasks priorities' }, open.slice(0, MAX_PRIORITIES).map(function (t) { return taskRow(rm, t, { foldSub: true }); })));
     } else {
       box.appendChild(el('p', { className: 'hint', text: 'Nothing here right now. Tell Claude what to focus on next, or add one below.' }));
     }
@@ -622,7 +622,24 @@
     renderFoldAll();
   }
 
-  function taskRow(rm, t) {
+  function subList(t) {
+    return el('ul', { className: 'sub' }, t.sub.map(function (s) { return el('li', { html: inline(s) }); }));
+  }
+
+  // Top priorities: notes under a task stay folded to one line until opened (remembered on this device)
+  function subFold(t) {
+    var key = 'subopen.' + t.text;
+    var n = t.sub.length;
+    var fold = el('details', { className: 'sub-fold' }, [
+      el('summary', { text: n + (n === 1 ? ' note' : ' notes') }),
+      subList(t)
+    ]);
+    fold.open = localGet(key) === '1';
+    fold.addEventListener('toggle', function () { localSet(key, fold.open ? '1' : ''); });
+    return fold;
+  }
+
+  function taskRow(rm, t, opts) {
     var box = el('input', { type: 'checkbox', 'aria-label': 'Done' });
     box.checked = t.done;
     box.addEventListener('change', function () {
@@ -636,7 +653,7 @@
       box,
       el('div', { className: 'body' }, [
         el('span', { className: 'text', html: inline(t.text) }),
-        t.sub && t.sub.length ? el('ul', { className: 'sub' }, t.sub.map(function (s) { return el('li', { html: inline(s) }); })) : null,
+        t.sub && t.sub.length ? (opts && opts.foldSub ? subFold(t) : subList(t)) : null,
         writing[t.key] ? writeBox(t.key, '', 'Progress note, e.g. entered 3 past jobs', function (text) {
           var lines = text.split('\n').filter(function (l) { return l.trim(); });
           t.sub = (t.sub || []).concat([longDate(todayIso()) + ': ' + lines[0]], lines.slice(1));
