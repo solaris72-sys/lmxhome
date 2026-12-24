@@ -513,6 +513,7 @@
 
   var TABS = [
     { id: 'furniture', name: 'LMX Furniture' },
+    { id: 'marketing', name: 'Marketing' },
     { id: 'jobs', name: 'Second income' },
     { id: 'financial', name: 'Financial' },
     { id: 'scion', name: 'Scion Forestry' },
@@ -526,6 +527,7 @@
     if (rm.id === 'cloud9') return 'personal';
     if (/^Before Next Session/i.test(g.section || '')) return 'upkeep';
     var goal = g.goal || (g.level === 3 ? g.parent : g.heading);
+    if (/^marketing$/i.test(goal)) return 'marketing';
     if (/financ|money|debt/i.test(goal)) return 'financial';
     if (/second income|job/i.test(goal)) return 'jobs';
     if (/scion|forest/i.test(goal)) return 'scion';
