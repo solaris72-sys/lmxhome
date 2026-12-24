@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#F8F6F1">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<title>Marketing · LMX Home</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Spectral:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="mk">
+  <div id="app">
+    <header class="topbar">
+      <div>
+        <h1>Marketing</h1>
+        <p class="today">Lamoureaux Furniture &amp; Design · <a href="/">Back to LMX Home</a></p>
+      </div>
+      <div class="actions">
+        <span class="sync" id="status"></span>
+        <button class="link" id="refresh" title="Fetch Google, Bing and the website again">Refresh search data</button>
+      </div>
+    </header>
+    <nav class="tabs mk-tabs" id="tabs">
+      <button data-tab="overview">Overview</button>
+      <button data-tab="terms">Search terms</button>
+      <button data-tab="inquiries">Inquiries</button>
+      <button data-tab="platforms">Platforms</button>
+    </nav>
+    <main id="view"><p class="hint">Loading…</p></main>
+  </div>
+  <script src="marketing.js"></script>
+</body>
+</html>
