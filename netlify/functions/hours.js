@@ -10,7 +10,7 @@ export default async (req) => {
   const unauthorized = requireAuth(req);
   if (unauthorized) return unauthorized;
   const data = await loadHours();
-  const view = (extra) => json({ cats: data.cats, blocks: data.blocks, key: data.key, ...extra });
+  const view = (extra) => json({ cats: data.cats, blocks: data.blocks, key: data.key, ...extra }); // not the undo copy
   if (req.method === "GET") return view();
 
   let body;
@@ -41,6 +41,7 @@ export default async (req) => {
     const i = data.blocks.findIndex((b) => b.id === body.id);
     if (i === -1) return json({ error: "That block is gone. Refresh the page." }, 400);
     data.blocks.splice(i, 1);
+    delete data.undo; // the voice undo copy no longer matches
     await saveHours(data);
     return view();
   }

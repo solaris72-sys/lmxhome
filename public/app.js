@@ -1044,6 +1044,7 @@
       '4. Name the shortcut **Clock in** (tap the name at the top)\n' +
       'Now say "Hey Siri, clock in", then "shop", "computer", "errands" or "off". A word it hasn’t heard becomes a new category.\n' +
       'You can also say "shop at 7:45", "computer 20 minutes ago" or "status".\n' +
+      'To fix a punch by voice: "that was errands" (changes what you’re on, or your last punch), "started at 7:30", "ended at 4:15", or "undo" (takes back the last change).\n' +
       'For a one-step clock-out, make a second shortcut named **Clock out**: just Get Contents of URL with `text` set to off, then Speak Text.';
     return el('details', { className: 'hours-setup' }, [
       el('summary', { text: 'Set up Siri' }),
