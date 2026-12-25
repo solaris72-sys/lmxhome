@@ -97,6 +97,13 @@ export const searchSetup = () => ({
   bing: Boolean(process.env.BING_WEBMASTER_KEY),
 });
 
+// Rebuild the key in standard form, so a paste that lost its line breaks, kept the
+// literal \n characters, or picked up quotes or a trailing comma still works
+function cleanPem(raw) {
+  const body = String(raw).replace(/\\n/g, "\n").replace(/-----(BEGIN|END) PRIVATE KEY-----/g, "").replace(/[^A-Za-z0-9+/=]/g, "");
+  return `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g).join("\n")}\n-----END PRIVATE KEY-----\n`;
+}
+
 async function googleToken() {
   const now = Math.floor(Date.now() / 1000);
   const enc = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -104,7 +111,7 @@ async function googleToken() {
     iss: process.env.GSC_CLIENT_EMAIL, scope: "https://www.googleapis.com/auth/webmasters.readonly",
     aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
   })}`;
-  const key = process.env.GSC_PRIVATE_KEY.replace(/\\n/g, "\n");
+  const key = cleanPem(process.env.GSC_PRIVATE_KEY);
   const jwt = `${unsigned}.${crypto.sign("RSA-SHA256", Buffer.from(unsigned), key).toString("base64url")}`;
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
