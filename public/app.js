@@ -829,7 +829,7 @@
         note.textContent = r.emailReady ? '' : 'Email isn’t set up yet: add RESEND_API_KEY in Netlify (see Claude’s notes).';
         if (win) {
           win.document.title = r.subject;
-          win.document.body.innerHTML = '<p style="font:13px sans-serif;color:#7B4F2E">Subject: ' + r.subject.replace(/</g, '&lt;') + '</p>' + r.html;
+          win.document.body.innerHTML = '<p style="font:13px sans-serif;color:#555">Subject: ' + r.subject.replace(/</g, '&lt;') + '</p>' + r.html;
         }
       }).catch(function (err) { note.textContent = err.message; if (win) win.close(); });
     } });
