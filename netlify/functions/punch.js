@@ -9,8 +9,11 @@ const say = (text, status = 200) => new Response(text, { status, headers: { "con
 const asWords = (v) => (Array.isArray(v) ? v.map(asWords).join(" ") : typeof v === "string" || typeof v === "number" ? String(v) : "");
 
 // The words, however the Shortcut sent them: a field named text (any capitalization, or the only
-// field there is), JSON, a form, plain text, or ?text= in the link
+// field there is), JSON, a form, plain text, or ?text= in the link. ?text= wins, so a
+// one-step shortcut (the clock-out link) works whatever its Request Body holds
 export function wordsFrom(body, url) {
+  const fixed = (url.searchParams.get("text") || "").trim();
+  if (fixed) return fixed.slice(0, 200);
   const fromObject = (o) => {
     if (typeof o === "string") return o;
     if (!o || typeof o !== "object" || Array.isArray(o)) return asWords(o);
@@ -25,7 +28,7 @@ export function wordsFrom(body, url) {
   } catch {
     words = /^[^=\s]+=/.test(body) ? fromObject(Object.fromEntries(new URLSearchParams(body))) : body;
   }
-  return String(words || url.searchParams.get("text") || "").trim().slice(0, 200);
+  return String(words || "").trim().slice(0, 200);
 }
 
 // What arrived, spoken back when no words could be found, so the shortcut can be fixed
