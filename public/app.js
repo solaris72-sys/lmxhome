@@ -1039,6 +1039,7 @@
   function siriSetup() {
     var link = location.origin + '/api/punch?key=' + state.hours.key;
     var copyNote = el('span', { className: 'hint' });
+    var offNote = el('span', { className: 'hint' });
     var steps = 'In the **Shortcuts** app on your iPhone, tap **+** to make a new shortcut:\n' +
       '1. Add **Ask for Input**, type Text, prompt: What are you working on?\n' +
       '2. Add **Get Contents of URL** and paste the link below. Tap the arrow: Method **POST**, Request Body **JSON**, add a Text field named `text` set to **Provided Input**\n' +
@@ -1047,7 +1048,7 @@
       'Now say "Hey Siri, clock in", then "shop", "computer", "errands" or "off". A word it hasn’t heard becomes a new category.\n' +
       'You can also say "shop at 7:45", "computer 20 minutes ago" or "status".\n' +
       'To fix a punch by voice: "that was errands" (changes what you’re on, or your last punch), "started at 7:30", "ended at 4:15", or "undo" (takes back the last change).\n' +
-      'For a one-step clock-out, make a second shortcut named **Clock out**: just Get Contents of URL with `text` set to off, then Speak Text.';
+      'For a one-step clock-out, make a second shortcut named **Clock out**: add **Get Contents of URL**, paste the **clock-out link** below (it already says off, so no Request Body is needed), Method **POST**, then **Speak Text** with Contents of URL.';
     return el('details', { className: 'hours-setup' }, [
       el('summary', { text: 'Set up Siri' }),
       el('div', { html: block(steps) }),
@@ -1058,9 +1059,17 @@
         } }),
         copyNote
       ]),
-      el('p', { className: 'hint' }, ['Keep the link private: anyone with it can punch your clock. ',
+      el('p', { className: 'hint', text: 'Clock-out link:' }),
+      el('div', { className: 'siri-link' }, [
+        el('input', { type: 'text', readonly: true, value: link + '&text=off', onclick: function (e) { e.target.select(); } }),
+        el('button', { className: 'small', text: 'Copy', onclick: function () {
+          (navigator.clipboard ? navigator.clipboard.writeText(link + '&text=off') : Promise.reject()).then(function () { offNote.textContent = 'Copied.'; }, function () { offNote.textContent = 'Select the link and copy it.'; });
+        } }),
+        offNote
+      ]),
+      el('p', { className: 'hint' }, ['Keep the links private: anyone with it can punch your clock. ',
         el('button', { className: 'link', text: 'Make a new link', onclick: function () { hoursAction('POST', { action: 'newKey' }); } }),
-        ' (then paste it into the shortcut again).'])
+        ' (then paste it into the shortcuts again).'])
     ]);
   }
 
