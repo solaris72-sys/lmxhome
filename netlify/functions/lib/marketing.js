@@ -112,7 +112,15 @@ async function googleToken() {
     aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600,
   })}`;
   const key = cleanPem(process.env.GSC_PRIVATE_KEY);
-  const jwt = `${unsigned}.${crypto.sign("RSA-SHA256", Buffer.from(unsigned), key).toString("base64url")}`;
+  let sig;
+  try { sig = crypto.sign("RSA-SHA256", Buffer.from(unsigned), key).toString("base64url"); }
+  catch (e) {
+    // Describe the saved key without showing it, so a bad paste is easy to spot
+    const raw = String(process.env.GSC_PRIVATE_KEY);
+    const body = key.replace(/-----[A-Z ]+-----|\s/g, "");
+    throw new Error(`The GSC_PRIVATE_KEY in Netlify can't be read (${raw.length} characters, ${/BEGIN PRIVATE KEY/.test(raw) ? "has" : "no"} BEGIN line, ${/END PRIVATE KEY/.test(raw) ? "has" : "no"} END line, ${body.length} of about 1,620 key characters). Copy the whole private_key value again.`);
+  }
+  const jwt = `${unsigned}.${sig}`;
   const res = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: jwt }),
